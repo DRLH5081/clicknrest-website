@@ -355,6 +355,15 @@ function applyLaunchContent(db: Database.Database) {
         if (body !== about.body) db.prepare("UPDATE pages SET body = ?, updated_at = datetime('now') WHERE slug = 'about'").run(body);
       }
     }
+    if (v < 8) {
+      // Not VAT registered (Hannah, 2026-11-28): prices must not claim to include VAT.
+      const row = db.prepare("SELECT value FROM settings WHERE key = 'tax'").get() as { value: string } | undefined;
+      if (row) {
+        try {
+          db.prepare("UPDATE settings SET value = ? WHERE key = 'tax'").run(JSON.stringify({ ...JSON.parse(row.value), mode: "none" }));
+        } catch {}
+      }
+    }
     db.prepare("INSERT INTO settings (key, value) VALUES ('launch_content_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(LAUNCH_CONTENT_VERSION));
   })();
 }

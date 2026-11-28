@@ -84,7 +84,8 @@ export const DEFAULTS = {
     registeredOffice: "248 Staple Lodge Road, Birmingham, B31 3ER, England",
   } satisfies SiteSettings,
   regional: { currency: "GBP", locale: "en-GB", timeZone: "Europe/London" } satisfies RegionalSettings,
-  tax: { name: "VAT", ratePercent: 20, mode: "included" } satisfies TaxSettings,
+  // Click N Rest Ltd is not VAT registered (Hannah, 2026-11-28).
+  tax: { name: "VAT", ratePercent: 20, mode: "none" } satisfies TaxSettings,
   booking: {
     holdMinutes: 30,
     maxAdvanceMonths: 18,
