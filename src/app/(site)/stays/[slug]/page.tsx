@@ -6,6 +6,8 @@ import { getSetting } from "@/lib/settings";
 import { isIsoDate, todayIn } from "@/lib/dates";
 import { AMENITIES } from "@/lib/amenities";
 import { Gallery } from "@/components/site/Gallery";
+import { reviewsForProperty } from "@/lib/reviews";
+import { ReviewCard } from "@/components/site/ReviewCard";
 import { Markdown } from "@/components/Markdown";
 import { Icon, AMENITY_ICONS } from "@/components/Icon";
 import { AvailabilityCalendar, BookingPanel, BookingProvider, MobileBookingBar } from "@/components/site/BookingWidget";
@@ -36,6 +38,7 @@ export default async function PropertyPage({ params, searchParams }: { params: P
   const sp = await searchParams;
   const p = getPropertyBySlug(slug, { publishedOnly: true });
   if (!p) notFound();
+  const reviews = reviewsForProperty(p.id);
   const { currency, locale, timeZone } = getSetting("regional");
   const policy = getSetting("booking");
   const today = todayIn(timeZone);
@@ -186,6 +189,19 @@ export default async function PropertyPage({ params, searchParams }: { params: P
                 </div>
               </div>
             </section>
+
+            {reviews.length > 0 && (
+              <section aria-labelledby="reviews">
+                <h2 id="reviews" className="font-display text-2xl">
+                  What guests say
+                </h2>
+                <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                  {reviews.map((r) => (
+                    <ReviewCard key={r.id} r={r} showProperty={false} />
+                  ))}
+                </div>
+              </section>
+            )}
 
             <section aria-labelledby="location">
               <h2 id="location" className="font-display text-2xl">

@@ -1,5 +1,6 @@
 import Database from "better-sqlite3";
 import { LAUNCH_CONTENT_VERSION, HOUSE_RULES, BALCONY_RULES, LEGAL_PAGES, CANCELLATION_FAQ, CANCELLATION, PHOTO_SWAPS, HOME_COPY, ABOUT_PAGE, FAQ_UPDATES, LOCKBOX_SLUGS, CHECK_IN_FORM_TEXT, checkInInfoFor, CHECK_IN_FAQ } from "../content/launch";
+import { AIRBNB_REVIEWS, AIRBNB_SUMMARY } from "../content/airbnb-reviews";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -175,6 +176,19 @@ CREATE TABLE IF NOT EXISTS faqs (
   category TEXT NOT NULL DEFAULT 'General',
   sort_order INTEGER NOT NULL DEFAULT 0,
   published INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY,
+  property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+  guest_name TEXT NOT NULL,
+  stay_month TEXT NOT NULL DEFAULT '',
+  rating INTEGER,
+  body TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'Airbnb',
+  featured INTEGER NOT NULL DEFAULT 0,
+  published INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS pages (
@@ -363,6 +377,22 @@ function applyLaunchContent(db: Database.Database) {
           db.prepare("UPDATE settings SET value = ? WHERE key = 'tax'").run(JSON.stringify({ ...JSON.parse(row.value), mode: "none" }));
         } catch {}
       }
+    }
+    if (v < 9) {
+      // Real Airbnb reviews (copied word for word on 2026-11-28) and the verified Superhost badge, at Hannah's request.
+      const hasReviews = (db.prepare("SELECT COUNT(*) AS n FROM reviews").get() as { n: number }).n > 0;
+      const findProp = db.prepare("SELECT id FROM properties WHERE slug = ?");
+      if (!hasReviews) {
+        const ins = db.prepare("INSERT INTO reviews (property_id, guest_name, stay_month, rating, body, source, featured, published) VALUES (?, ?, ?, ?, ?, 'Airbnb', ?, 1)");
+        for (const r of AIRBNB_REVIEWS) {
+          const prop = findProp.get(r.slug) as { id: number } | undefined;
+          if (prop) ins.run(prop.id, r.guest, r.month, r.rating, r.body, r.featured ? 1 : 0);
+        }
+      }
+      const row = db.prepare("SELECT value FROM settings WHERE key = 'reviews'").get() as { value: string } | undefined;
+      let cur: Record<string, unknown> = {};
+      try { cur = row ? JSON.parse(row.value) : {}; } catch {}
+      db.prepare("INSERT INTO settings (key, value) VALUES ('reviews', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify({ title: "What our guests say", ...cur, superhost: true, summary: (cur.summary as string) || AIRBNB_SUMMARY }));
     }
     db.prepare("INSERT INTO settings (key, value) VALUES ('launch_content_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(LAUNCH_CONTENT_VERSION));
   })();

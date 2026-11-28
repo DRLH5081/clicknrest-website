@@ -49,6 +49,12 @@ export type PaymentSettings = {
   transferNote: string; // extra line shown with the bank details
 };
 
+export type ReviewSettings = {
+  superhost: boolean; // shows the Airbnb Superhost badge; only switch on while it is true
+  title: string;
+  summary: string; // e.g. "Rated 4.83 out of 5 from 200 guest reviews on Airbnb"; keep it true
+};
+
 export type HomeContent = {
   heroEyebrow: string;
   heroHeadline: string;
@@ -125,6 +131,7 @@ export const DEFAULTS = {
     ctaTitle: "Click. Stay. Rest.",
     ctaBody: "Browse all nine apartments, check live availability and book in a few minutes.",
   } satisfies HomeContent,
+  reviews: { superhost: false, title: "What our guests say", summary: "" } satisfies ReviewSettings,
 };
 
 type SettingsMap = {
@@ -134,6 +141,7 @@ type SettingsMap = {
   booking: BookingSettings;
   payments: PaymentSettings;
   home: HomeContent;
+  reviews: ReviewSettings;
 };
 
 export function getSetting<K extends keyof SettingsMap>(key: K): SettingsMap[K] {

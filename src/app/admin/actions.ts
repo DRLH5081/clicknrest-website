@@ -641,3 +641,43 @@ export async function resetPreviewLink() {
   resetPreviewToken();
   go("/admin/settings?tab=site", { ok: "New preview link created. The old link no longer works." });
 }
+
+// ------------------------------------------------------------------ reviews
+
+export async function saveReview(formData: FormData) {
+  await requireAdmin();
+  const back = "/admin/reviews";
+  const id = int(formData, "id", 0);
+  const guest = str(formData, "guest_name", 80);
+  const body = str(formData, "body", 3000);
+  const month = str(formData, "stay_month", 7);
+  const ratingRaw = int(formData, "rating", 0);
+  const propertyId = int(formData, "property_id", 0) || null;
+  if (!guest || !body) go(back, { error: "Add the guest's first name and the review text." });
+  if (month && !/^\d{4}-\d{2}$/.test(month)) go(back, { error: "Choose the month of the stay." });
+  const rating = ratingRaw >= 1 && ratingRaw <= 5 ? ratingRaw : null;
+  const source = str(formData, "source", 40) || "Airbnb";
+  const featured = formData.get("featured") ? 1 : 0;
+  const published = formData.get("published") ? 1 : 0;
+  const db = getDb();
+  if (id)
+    db.prepare("UPDATE reviews SET property_id = ?, guest_name = ?, stay_month = ?, rating = ?, body = ?, source = ?, featured = ?, published = ? WHERE id = ?").run(propertyId, guest, month, rating, body, source, featured, published, id);
+  else
+    db.prepare("INSERT INTO reviews (property_id, guest_name, stay_month, rating, body, source, featured, published) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(propertyId, guest, month, rating, body, source, featured, published);
+  refreshPublic();
+  go(back, { ok: id ? "Review updated." : "Review added." });
+}
+
+export async function deleteReview(id: number) {
+  await requireAdmin();
+  getDb().prepare("DELETE FROM reviews WHERE id = ?").run(id);
+  refreshPublic();
+  go("/admin/reviews", { ok: "Review deleted." });
+}
+
+export async function saveReviewSettings(formData: FormData) {
+  await requireAdmin();
+  setSetting("reviews", { superhost: !!formData.get("superhost"), title: str(formData, "title", 120) || "What our guests say", summary: str(formData, "summary", 160) });
+  refreshPublic();
+  go("/admin/reviews", { ok: "Saved." });
+}

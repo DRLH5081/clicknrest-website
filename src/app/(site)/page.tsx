@@ -6,6 +6,8 @@ import { Picture } from "@/components/Picture";
 import { SearchBar } from "@/components/site/SearchBar";
 import { PropertyCard } from "@/components/site/PropertyCard";
 import { Icon, type IconName } from "@/components/Icon";
+import { featuredReviews } from "@/lib/reviews";
+import { ReviewCard } from "@/components/site/ReviewCard";
 
 const BENEFIT_ICONS: IconName[] = ["tag", "chat", "calendar", "shield"];
 
@@ -15,6 +17,8 @@ export default function HomePage() {
   const today = todayIn(timeZone);
   const props = listPublishedProperties();
   const featured = props.filter((p) => p.featured).slice(0, 6);
+  const reviewSettings = getSetting("reviews");
+  const spotlight = featuredReviews(3);
 
   return (
     <>
@@ -108,6 +112,33 @@ export default function HomePage() {
           ))}
         </ul>
       </section>
+
+      {/* Reviews */}
+      {(spotlight.length > 0 || reviewSettings.superhost) && (
+        <section className="container-x mt-28" aria-labelledby="reviews-heading">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="eyebrow">Guest reviews</p>
+              <h2 id="reviews-heading" className="mt-2 font-display text-3xl md:text-4xl">
+                {reviewSettings.title}
+              </h2>
+              {reviewSettings.summary && <p className="mt-3 text-ink-soft">{reviewSettings.summary}</p>}
+            </div>
+            {reviewSettings.superhost && (
+              <p className="flex items-center gap-2 rounded-full bg-gold-50 px-4 py-2 text-sm font-semibold text-gold-700 ring-1 ring-gold-100">
+                <Icon name="star" className="h-4 w-4 fill-current" /> Superhost on Airbnb
+              </p>
+            )}
+          </div>
+          {spotlight.length > 0 && (
+            <div className="mt-10 grid gap-5 md:grid-cols-3">
+              {spotlight.map((r) => (
+                <ReviewCard key={r.id} r={r} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Experiences */}
       <section className="container-x mt-28" aria-labelledby="exp-heading">

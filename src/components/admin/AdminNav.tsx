@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/admin/smoobu", label: "Smoobu sync", icon: "calendar" },
   { href: "/admin/enquiries", label: "Enquiries", icon: "chat" },
   { href: "/admin/content", label: "Site content", icon: "edit" },
+  { href: "/admin/reviews", label: "Reviews", icon: "star" },
   { href: "/admin/emails", label: "Email log", icon: "mail" },
   { href: "/admin/settings", label: "Settings", icon: "settings" },
 ];
