@@ -3,7 +3,7 @@
  * Used by the seed for new databases and applied once to the live database by applyLaunchContent().
  */
 
-export const LAUNCH_CONTENT_VERSION = 9;
+export const LAUNCH_CONTENT_VERSION = 10;
 
 export const HOUSE_RULES = [
   "Please check in and check out at the standard times stated on your booking. If you need an earlier check-in or later check-out, this can be arranged with us in advance. Please stick to the time agreed.",
@@ -46,7 +46,7 @@ You can contact us about anything in this policy at the email address on our [Co
 - **Contact details:** your name, email address and phone number.
 - **Booking details:** your dates, the apartment, number of guests, messages and any special requests.
 - **Check-in details:** the information you give in our online check-in form before your stay, which we use to verify bookings and meet our legal hosting obligations.
-- **Payment confirmations:** our payment provider tells us whether a payment succeeded. We never see or store your full card details.
+- **Payment confirmations:** our payment provider tells us whether a payment succeeded. We never see or store your full card details. If you pay by card, Stripe keeps your card on file so that we can charge for any damage as set out in our terms; we only hold a reference to it.
 - **Technical information:** basic information your browser sends (such as IP address), used to keep the site secure and prevent abuse.
 
 ## How we use it, and why we're allowed to
@@ -116,7 +116,7 @@ All guests must follow the house rules shown on each apartment's page. Serious b
 
 ## Damage
 
-Please treat the apartment and building with care and report any damage straight away. You are responsible for damage caused by you or your party during your stay, beyond normal wear and tear, and we may charge you the reasonable cost of repair or replacement. We'll always tell you what happened and send you evidence before charging anything.
+Please treat the apartment and building with care and report any damage straight away. You are responsible for damage caused by you or your party during your stay, beyond normal wear and tear, and we may charge you the reasonable cost of repair or replacement. We'll always tell you what happened and send you evidence before charging anything. When you pay by card, Stripe securely saves your card, and by booking you authorise us to charge it for these costs after your stay. We never see or store your full card details.
 
 ## Cancellations
 
@@ -224,3 +224,9 @@ export const LOCKBOX_SLUGS = ["cockfosters-arcade-apartment", "cockfosters-games
 export const checkInInfoFor = (slug: string) => `${LOCKBOX_SLUGS.includes(slug) ? LOCKBOX_ARRIVAL : CONCIERGE_ARRIVAL} ${CHECK_IN_FORM_TEXT} ${EARLY_LATE_TEXT}`;
 export const CHECK_IN_FAQ =
   "Check-in is from 3pm (15:00) and check-out is by 10am (10:00). In Cockfosters and Hounslow you check in yourself with a lockbox, any time after 3pm. In Wembley and Harrow the building's concierge hands over keys until 10pm; if you'll arrive later, let us know in advance and we'll leave your key in a lockbox. Earlier check-in or later check-out can often be arranged for £15 per hour, subject to availability: just message us.";
+
+/** v10: saved card for damage charges (Hannah, 2026-11-30). Applied to live pages only where the original sentence is still there. */
+export const DAMAGE_CARD_TEXT = {
+  terms: { from: "We'll always tell you what happened and send you evidence before charging anything.", to: "We'll always tell you what happened and send you evidence before charging anything. When you pay by card, Stripe securely saves your card, and by booking you authorise us to charge it for these costs after your stay. We never see or store your full card details." },
+  privacy: { from: 'our payment provider tells us whether a payment succeeded. We never see or store your full card details.', to: 'our payment provider tells us whether a payment succeeded. We never see or store your full card details. If you pay by card, Stripe keeps your card on file so that we can charge for any damage as set out in our terms; we only hold a reference to it.' },
+};

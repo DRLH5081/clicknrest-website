@@ -24,8 +24,8 @@ import {
   recordRefund,
   rotateAccessToken,
 } from "@/lib/bookings";
-import { refundPayment } from "@/lib/payments";
-import { sendBookingConfirmation, sendCancellationEmails, sendRefundEmail } from "@/lib/email";
+import { refundPayment, chargeDamage, canChargeDamage } from "@/lib/payments";
+import { sendBookingConfirmation, sendCancellationEmails, sendRefundEmail, sendDamageChargeEmail } from "@/lib/email";
 import { hashPassword, verifyPassword } from "@/lib/tokens";
 
 // ------------------------------------------------------------------ helpers
@@ -397,6 +397,25 @@ export async function bookingAction(ref: string, formData: FormData) {
     case "clear_attention": {
       db.prepare("UPDATE bookings SET needs_attention = '', updated_at = ? WHERE id = ?").run(nowIso(), b!.id);
       go(back, { ok: "Marked as resolved." });
+    }
+    case "damage": {
+      if (!canChargeDamage(b!)) go(back, { error: "There's no saved card for this booking." });
+      const amount = parseMoney(str(formData, "damage_amount") || "0") ?? 0;
+      const reason = str(formData, "damage_reason", 1000);
+      if (amount <= 0) go(back, { error: "Enter the amount to charge." });
+      if (amount > 500000) go(back, { error: "That amount looks too high. Charges over 5,000 need to be arranged with the guest directly." });
+      if (!reason) go(back, { error: "Describe what the charge is for. The guest sees this in their email." });
+      let r: { provider: string; ref: string; status: string } | undefined;
+      try {
+        r = await chargeDamage(b!, amount, reason);
+      } catch (e) {
+        logEvent(b!.id, `Damage charge of ${(amount / 100).toFixed(2)} failed: ${e instanceof Error ? e.message : "unknown error"}`, actor);
+        go(back, { error: `Charge failed: ${e instanceof Error ? e.message : "unknown error"} Nothing was charged.` });
+      }
+      db.prepare("INSERT INTO damage_charges (booking_id, amount, reason, provider, provider_ref, status) VALUES (?, ?, ?, ?, ?, ?)").run(b!.id, amount, reason, r!.provider, r!.ref, r!.status);
+      logEvent(b!.id, `Damage charge of ${(amount / 100).toFixed(2)} ${b!.currency} taken (${r!.provider}): ${reason}`, actor);
+      if (formData.get("notify")) await sendDamageChargeEmail(b!, amount, reason);
+      go(back, { ok: `Charged ${(amount / 100).toFixed(2)} for damage${formData.get("notify") ? " and emailed the guest" : ""}.` });
     }
     case "refund":
     case "cancel": {

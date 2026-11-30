@@ -9,6 +9,7 @@ import { PageHeader, Panel, StatusBadge, Flash } from "@/components/admin/ui";
 import { PriceSummary } from "@/components/site/PriceSummary";
 import { SubmitButton } from "@/components/SubmitButton";
 import { bookingAction } from "../../../actions";
+import { canChargeDamage } from "@/lib/payments";
 
 export const metadata = { title: "Booking" };
 
@@ -26,6 +27,8 @@ export default async function AdminBookingPage({ params, searchParams }: { param
   const refundable = b.amount_paid - b.amount_refunded;
   const suggestion = policyRefund(b, todayIn(timeZone));
   const act = bookingAction.bind(null, b.reference);
+  const damages = db.prepare("SELECT * FROM damage_charges WHERE booking_id = ? ORDER BY created_at, id").all(b.id) as { id: number; amount: number; reason: string; provider: string; provider_ref: string; created_at: string }[];
+  const damageOk = canChargeDamage(b);
   const dt = (iso: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(iso.includes("T") ? iso : iso.replace(" ", "T") + "Z"));
   const bd = breakdownOf(b);
 
@@ -154,6 +157,38 @@ export default async function AdminBookingPage({ params, searchParams }: { param
               )}
             </div>
           </Panel>
+
+          {(damageOk || damages.length > 0) && (
+            <Panel title="Damage charges" description="Charges the card the guest booked with, as allowed by your booking terms. Message the guest with photos and the cost first; it makes disputes much easier to win.">
+              {damages.length > 0 && (
+                <table className="mb-4 w-full text-sm">
+                  <tbody className="divide-y divide-sand-200">
+                    {damages.map((d) => (
+                      <tr key={d.id}>
+                        <td className="py-2 pr-3 text-ink-muted">{dt(d.created_at)}</td>
+                        <td className="py-2 pr-3">{d.reason} <span className="text-xs text-ink-muted">({d.provider}{d.provider_ref ? ` · ${d.provider_ref}` : ""})</span></td>
+                        <td className="py-2 text-right tabular-nums">{fmt(d.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {damageOk ? (
+                <details className="rounded-2xl bg-sand-50 p-4 ring-1 ring-sand-200">
+                  <summary className="cursor-pointer text-sm font-semibold">Charge for damage</summary>
+                  <form action={act} className="mt-4 grid gap-3">
+                    <input type="hidden" name="_action" value="damage" />
+                    <label className="text-sm">Amount<input name="damage_amount" inputMode="decimal" required className="input mt-1 w-36" placeholder="0.00" /></label>
+                    <label className="text-sm">What it&apos;s for (the guest sees this)<textarea name="damage_reason" required rows={3} maxLength={1000} className="input mt-1" placeholder="e.g. Replacement of broken TV in the living room (receipt sent by email on 2 Dec)" /></label>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify" defaultChecked className="accent-gold-600" /> Email the guest a receipt</label>
+                    <div><SubmitButton className="btn-dark" confirm="Charge the guest's card now? This takes the money straight away.">Charge card</SubmitButton></div>
+                  </form>
+                </details>
+              ) : (
+                <p className="text-sm text-ink-muted">No saved card for this booking.</p>
+              )}
+            </Panel>
+          )}
 
           {(b.status === "confirmed" || b.status === "pending") && (
             <Panel title="Cancel booking" description="Releases the dates. Optionally refund through the payment provider and email the guest.">

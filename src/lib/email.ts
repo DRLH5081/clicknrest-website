@@ -258,3 +258,19 @@ export async function sendAdminPasswordReset(to: string, url: string) {
   );
   await sendEmail({ to, subject: "Reset your dashboard password", ...m });
 }
+
+export async function sendDamageChargeEmail(b: Booking, amount: number, reason: string) {
+  const { locale } = getSetting("regional");
+  const site = getSetting("site");
+  const m = layout(
+    "Charge for damage",
+    [
+      `Hi ${b.guest_name.split(" ")[0]},`,
+      `As set out in our booking terms, we've charged ${formatMoney(amount, b.currency, locale)} to the card you used for booking ${b.reference}, to cover the following:`,
+      reason,
+      `If you have any questions, just reply to this email${site.contactPhone ? ` or call us on ${site.contactPhone}` : ""}.`,
+    ],
+    bookingRows(b),
+  );
+  await sendEmail({ to: b.guest_email, subject: `Damage charge · ${b.reference}`, ...m, bookingId: b.id });
+}

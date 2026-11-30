@@ -154,7 +154,7 @@ export function BookingForm({ slug, checkIn, checkOut, guests, maxGuests, demo, 
             <Link href="/legal/cancellation" target="_blank" className="font-semibold text-ink underline">
               cancellation policy
             </Link>{" "}
-            and the home&apos;s house rules.
+            and the home&apos;s house rules. If I pay by card, I agree that my card is saved securely by Stripe and may be charged for any damage caused during my stay, as set out in the terms.
           </span>
         </label>
         {err("acceptTerms")}
