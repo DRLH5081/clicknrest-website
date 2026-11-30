@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { LAUNCH_CONTENT_VERSION, HOUSE_RULES, BALCONY_RULES, LEGAL_PAGES, CANCELLATION_FAQ, CANCELLATION, PHOTO_SWAPS, HOME_COPY, ABOUT_PAGE, FAQ_UPDATES, LOCKBOX_SLUGS, CHECK_IN_FORM_TEXT, checkInInfoFor, CHECK_IN_FAQ, DAMAGE_CARD_TEXT } from "../content/launch";
+import { LAUNCH_CONTENT_VERSION, HOUSE_RULES, BALCONY_RULES, LEGAL_PAGES, CANCELLATION_FAQ, CANCELLATION, PHOTO_SWAPS, HOME_COPY, ABOUT_PAGE, FAQ_UPDATES, LOCKBOX_SLUGS, CHECK_IN_FORM_TEXT, checkInInfoFor, CHECK_IN_FAQ, DAMAGE_CARD_TEXT, RETENTION_TEXT } from "../content/launch";
 import { AIRBNB_REVIEWS, AIRBNB_SUMMARY } from "../content/airbnb-reviews";
 import fs from "node:fs";
 import path from "node:path";
@@ -410,6 +410,10 @@ function applyLaunchContent(db: Database.Database) {
         const page = db.prepare("SELECT body FROM pages WHERE slug = ?").get(slug) as { body: string } | undefined;
         if (page && page.body.includes(t.from) && !page.body.includes(t.to)) db.prepare("UPDATE pages SET body = ?, updated_at = datetime('now') WHERE slug = ?").run(page.body.replace(t.from, t.to), slug);
       }
+    }
+    if (v < 11) {
+      const page = db.prepare("SELECT body FROM pages WHERE slug = 'privacy'").get() as { body: string } | undefined;
+      if (page && page.body.includes(RETENTION_TEXT.from)) db.prepare("UPDATE pages SET body = ?, updated_at = datetime('now') WHERE slug = 'privacy'").run(page.body.replace(RETENTION_TEXT.from, RETENTION_TEXT.to));
     }
     db.prepare("INSERT INTO settings (key, value) VALUES ('launch_content_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(LAUNCH_CONTENT_VERSION));
   })();

@@ -3,7 +3,7 @@
  * Used by the seed for new databases and applied once to the live database by applyLaunchContent().
  */
 
-export const LAUNCH_CONTENT_VERSION = 10;
+export const LAUNCH_CONTENT_VERSION = 11;
 
 export const HOUSE_RULES = [
   "Please check in and check out at the standard times stated on your booking. If you need an earlier check-in or later check-out, this can be arranged with us in advance. Please stick to the time agreed.",
@@ -72,7 +72,7 @@ Some of these providers may process data outside the UK. Where they do, they use
 
 ## How long we keep it
 
-We keep booking and payment records for 6 years after your stay for tax and accounting purposes. Enquiries that don't lead to a booking are deleted after 12 months.
+We keep booking and payment records for 6 years after your stay for tax and accounting purposes, then remove your personal details from them. Enquiries, bookings that were never paid, and copies of the emails we send you are deleted after 12 months. This happens automatically.
 
 ## Your rights
 
@@ -226,6 +226,8 @@ export const CHECK_IN_FAQ =
   "Check-in is from 3pm (15:00) and check-out is by 10am (10:00). In Cockfosters and Hounslow you check in yourself with a lockbox, any time after 3pm. In Wembley and Harrow the building's concierge hands over keys until 10pm; if you'll arrive later, let us know in advance and we'll leave your key in a lockbox. Earlier check-in or later check-out can often be arranged for £15 per hour, subject to availability: just message us.";
 
 /** v10: saved card for damage charges (Hannah, 2026-11-30). Applied to live pages only where the original sentence is still there. */
+export const RETENTION_TEXT = { from: "We keep booking and payment records for 6 years after your stay for tax and accounting purposes. Enquiries that don't lead to a booking are deleted after 12 months.", to: 'We keep booking and payment records for 6 years after your stay for tax and accounting purposes, then remove your personal details from them. Enquiries, bookings that were never paid, and copies of the emails we send you are deleted after 12 months. This happens automatically.' };
+
 export const DAMAGE_CARD_TEXT = {
   terms: { from: "We'll always tell you what happened and send you evidence before charging anything.", to: "We'll always tell you what happened and send you evidence before charging anything. When you pay by card, Stripe securely saves your card, and by booking you authorise us to charge it for these costs after your stay. We never see or store your full card details." },
   privacy: { from: 'our payment provider tells us whether a payment succeeded. We never see or store your full card details.', to: 'our payment provider tells us whether a payment succeeded. We never see or store your full card details. If you pay by card, Stripe keeps your card on file so that we can charge for any damage as set out in our terms; we only hold a reference to it.' },

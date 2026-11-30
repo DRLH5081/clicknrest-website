@@ -25,7 +25,7 @@ import {
   rotateAccessToken,
 } from "@/lib/bookings";
 import { refundPayment, chargeDamage, canChargeDamage } from "@/lib/payments";
-import { sendBookingConfirmation, sendCancellationEmails, sendRefundEmail, sendDamageChargeEmail } from "@/lib/email";
+import { sendBookingConfirmation, sendCancellationEmails, sendRefundEmail, sendDamageChargeEmail, sendOwnerMoneyAlert } from "@/lib/email";
 import { hashPassword, verifyPassword } from "@/lib/tokens";
 
 // ------------------------------------------------------------------ helpers
@@ -415,6 +415,7 @@ export async function bookingAction(ref: string, formData: FormData) {
       db.prepare("INSERT INTO damage_charges (booking_id, amount, reason, provider, provider_ref, status) VALUES (?, ?, ?, ?, ?, ?)").run(b!.id, amount, reason, r!.provider, r!.ref, r!.status);
       logEvent(b!.id, `Damage charge of ${(amount / 100).toFixed(2)} ${b!.currency} taken (${r!.provider}): ${reason}`, actor);
       if (formData.get("notify")) await sendDamageChargeEmail(b!, amount, reason);
+      await sendOwnerMoneyAlert("Damage charge", b!, amount, actor, `Reason given: ${reason}`).catch(() => {});
       go(back, { ok: `Charged ${(amount / 100).toFixed(2)} for damage${formData.get("notify") ? " and emailed the guest" : ""}.` });
     }
     case "refund":
@@ -428,6 +429,7 @@ export async function bookingAction(ref: string, formData: FormData) {
         try {
           const r = await refundPayment(b!, amount);
           recordRefund(b!.id, amount, r.provider, r.ref, r.note, actor);
+          await sendOwnerMoneyAlert("Refund", b!, amount, actor).catch(() => {});
           refunded = amount;
         } catch (e) {
           go(back, { error: `Refund failed at the payment provider: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed.` });

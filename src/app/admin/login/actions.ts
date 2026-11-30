@@ -1,8 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { rateLimit, signInAdmin, signOutAdmin, createPasswordResetToken, checkPasswordResetToken, setAdminPassword } from "@/lib/auth";
-import { sendAdminPasswordReset } from "@/lib/email";
+import { rateLimit, checkAdminPassword, startAdminSession, twoStepEnabled, beginTwoStep, completeTwoStep, pendingTwoStep, isTrustedBrowser, signOutAdmin, createPasswordResetToken, checkPasswordResetToken, setAdminPassword } from "@/lib/auth";
+import { sendAdminPasswordReset, sendAdminSignInCode } from "@/lib/email";
 import { siteUrl } from "@/lib/site-url";
 import { clientIp } from "@/lib/client-ip";
 
@@ -11,8 +11,30 @@ export async function login(_prev: string | null, formData: FormData): Promise<s
   if (!rateLimit(`login:${ip}`, 8, 15 * 60_000)) return "Too many sign-in attempts. Please wait 15 minutes and try again.";
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
-  const user = await signInAdmin(email, password);
-  if (!user) return "That email and password don't match.";
+  const row = checkAdminPassword(email, password);
+  if (!row) return "That email and password don't match.";
+  if (twoStepEnabled() && !(await isTrustedBrowser(row))) {
+    const code = await beginTwoStep(row);
+    try {
+      await sendAdminSignInCode(row.email, code);
+    } catch {
+      return "We couldn't send your sign-in code. Please try again in a few minutes.";
+    }
+    redirect("/admin/login/code");
+  }
+  const user = await startAdminSession(row);
+  redirect(user.must_change_password ? "/admin/settings?tab=account&first=1" : "/admin");
+}
+
+export async function verifySignInCode(_prev: string | null, formData: FormData): Promise<string | null> {
+  const ip = await clientIp();
+  const pending = await pendingTwoStep();
+  if (!pending) return "Your code has expired. Go back and sign in again.";
+  if (!rateLimit(`code:${ip}`, 10, 15 * 60_000) || !rateLimit(`code-try:${pending.jti}`, 5, 10 * 60_000)) {
+    return "Too many wrong codes. Go back and sign in again to get a new code.";
+  }
+  const user = await completeTwoStep(String(formData.get("code") ?? ""), formData.get("remember") === "on");
+  if (!user) return "That code isn't right. Check the latest email and try again.";
   redirect(user.must_change_password ? "/admin/settings?tab=account&first=1" : "/admin");
 }
 

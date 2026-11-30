@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { getDb } from "./db";
-import { sessionSecret, verifyPassword, hashPassword, sha256 } from "./tokens";
+import crypto from "node:crypto";
+import { sessionSecret, verifyPassword, hashPassword, sha256, safeEqual, randomToken } from "./tokens";
 
 const ADMIN_COOKIE = "fs_admin";
 const GUEST_COOKIE = "fs_guest";
@@ -28,13 +29,23 @@ export function rateLimit(key: string, max = 8, windowMs = 15 * 60_000): boolean
 
 // ---------------------------------------------------------------- admin sessions
 
-export async function signInAdmin(email: string, password: string): Promise<AdminUser | null> {
+/** Checks the password only; does not sign in. */
+export function checkAdminPassword(email: string, password: string): (AdminUser & { password_hash: string }) | null {
   const row = getDb().prepare("SELECT * FROM admin_users WHERE email = ?").get(email.trim().toLowerCase()) as
     | (AdminUser & { password_hash: string })
     | undefined;
   // Always run a hash comparison so response time doesn't reveal valid emails.
   const ok = row ? verifyPassword(password, row.password_hash) : (verifyPassword(password, "scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA==$" + "A".repeat(86) + "=="), false);
-  if (!row || !ok) return null;
+  return row && ok ? row : null;
+}
+
+export async function signInAdmin(email: string, password: string): Promise<AdminUser | null> {
+  const row = checkAdminPassword(email, password);
+  if (!row) return null;
+  return startAdminSession(row);
+}
+
+export async function startAdminSession(row: AdminUser): Promise<AdminUser> {
   const token = await new SignJWT({ sub: String(row.id), role: "owner" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -129,6 +140,85 @@ export async function checkPasswordResetToken(token: string): Promise<number | n
     return Number(payload.sub);
   } catch {
     return null;
+  }
+}
+
+// ---------------------------------------------------------------- two-step sign-in (code by email)
+
+const TWO_STEP_COOKIE = "cnr_2fa";
+const TRUST_COOKIE = "cnr_trust";
+
+/** The email code step is on whenever real email is set up (otherwise the code could never arrive). */
+export function twoStepEnabled(): boolean {
+  // Emergency switch: set ADMIN_TWO_STEP=off in Render if email ever stops working and you can't get a code.
+  return !!process.env.SMTP_HOST && process.env.ADMIN_TWO_STEP !== "off";
+}
+
+const codeHash = (code: string, sub: string) => sha256(`2fa:${sub}:${code}`);
+
+/** Starts the code step after a correct password. Returns the 6-digit code to email. */
+export async function beginTwoStep(row: AdminUser & { password_hash: string }): Promise<string> {
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+  const token = await new SignJWT({ sub: String(row.id), purpose: "2fa", c: codeHash(code, String(row.id)), pw: pwStamp(row.password_hash), jti: randomToken(9) })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(sessionSecret());
+  (await cookies()).set(TWO_STEP_COOKIE, token, { httpOnly: true, sameSite: "lax", secure, path: "/admin", maxAge: 10 * 60 });
+  return code;
+}
+
+/** Whether a code step is in progress in this browser (and its id, for rate limiting). */
+export async function pendingTwoStep(): Promise<{ sub: string; jti: string } | null> {
+  const token = (await cookies()).get(TWO_STEP_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, sessionSecret(), { algorithms: ["HS256"] });
+    if (payload.purpose !== "2fa") return null;
+    return { sub: String(payload.sub), jti: String(payload.jti) };
+  } catch {
+    return null;
+  }
+}
+
+/** Checks the emailed code; on success signs in (and optionally remembers this browser for 30 days). */
+export async function completeTwoStep(code: string, remember: boolean): Promise<AdminUser | null> {
+  const jar = await cookies();
+  const token = jar.get(TWO_STEP_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, sessionSecret(), { algorithms: ["HS256"] });
+    if (payload.purpose !== "2fa") return null;
+    const sub = String(payload.sub);
+    if (!safeEqual(String(payload.c), codeHash(code.replace(/\D/g, ""), sub))) return null;
+    const row = getDb().prepare("SELECT id, email, name, must_change_password, password_hash FROM admin_users WHERE id = ?").get(Number(sub)) as
+      | (AdminUser & { password_hash: string })
+      | undefined;
+    if (!row || payload.pw !== pwStamp(row.password_hash)) return null;
+    jar.delete({ name: TWO_STEP_COOKIE, path: "/admin" });
+    if (remember) {
+      const trust = await new SignJWT({ sub, purpose: "trust", pw: pwStamp(row.password_hash) })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("30d")
+        .sign(sessionSecret());
+      jar.set(TRUST_COOKIE, trust, { httpOnly: true, sameSite: "lax", secure, path: "/admin", maxAge: 30 * 86400 });
+    }
+    return startAdminSession(row);
+  } catch {
+    return null;
+  }
+}
+
+/** A browser that passed the code step in the last 30 days (and the password hasn't changed since). */
+export async function isTrustedBrowser(row: AdminUser & { password_hash: string }): Promise<boolean> {
+  const token = (await cookies()).get(TRUST_COOKIE)?.value;
+  if (!token) return false;
+  try {
+    const { payload } = await jwtVerify(token, sessionSecret(), { algorithms: ["HS256"] });
+    return payload.purpose === "trust" && payload.sub === String(row.id) && payload.pw === pwStamp(row.password_hash);
+  } catch {
+    return false;
   }
 }
 

@@ -60,7 +60,7 @@ function layout(title: string, paragraphs: string[], rows: [string, string][] = 
   return { html, text };
 }
 
-export async function sendEmail(msg: { to: string; subject: string; html: string; text: string; bookingId?: number }) {
+export async function sendEmail(msg: { to: string; subject: string; html: string; text: string; bookingId?: number }): Promise<string> {
   const db = getDb();
   const mode = emailMode();
   let status = mode === "demo" ? "logged_demo" : "sent";
@@ -85,6 +85,7 @@ export async function sendEmail(msg: { to: string; subject: string; html: string
   db.prepare(
     "INSERT INTO email_outbox (to_address, subject, text_body, html_body, transport, status, error, booking_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(msg.to, msg.subject, msg.text, msg.html, mode, status, error, msg.bookingId ?? null);
+  return status;
 }
 
 function bookingRows(b: Booking): [string, string][] {
@@ -273,4 +274,31 @@ export async function sendDamageChargeEmail(b: Booking, amount: number, reason: 
     bookingRows(b),
   );
   await sendEmail({ to: b.guest_email, subject: `Damage charge · ${b.reference}`, ...m, bookingId: b.id });
+}
+
+export async function sendAdminSignInCode(to: string, code: string) {
+  const m = layout(
+    `Your sign-in code: ${code}`,
+    [
+      `Your code to sign in to the owner dashboard is ${code}. It expires in 10 minutes.`,
+      "If you didn't just try to sign in, someone may know your password. Change it straight away from the dashboard (Settings > Account) or with \"Forgot your password?\" on the sign-in page.",
+    ],
+  );
+  const status = await sendEmail({ to, subject: `Dashboard sign-in code: ${code}`, ...m });
+  if (status === "failed") throw new Error("Sign-in code email failed");
+}
+
+/** Security alert to the owner when money moves from the dashboard. */
+export async function sendOwnerMoneyAlert(what: string, b: Booking, amount: number, by: string, detail = "") {
+  const { locale } = getSetting("regional");
+  const site = getSetting("site");
+  const m = layout(
+    `${what}: ${formatMoney(amount, b.currency, locale)}`,
+    [
+      `${what} of ${formatMoney(amount, b.currency, locale)} was just made from the dashboard on booking ${b.reference} (${b.guest_name}), by ${by.replace(/^admin:/, "")}.`,
+      ...(detail ? [detail] : []),
+      "If this wasn't you or your team, change the dashboard password straight away and check your Stripe account.",
+    ],
+  );
+  await sendEmail({ to: site.ownerNotificationEmail, subject: `Alert: ${what.toLowerCase()} on ${b.reference}`, ...m, bookingId: b.id });
 }
