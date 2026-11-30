@@ -263,6 +263,7 @@ function migrate(db: Database.Database) {
   const has = (table: string, column: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
   if (!has("bookings", "payment_method")) db.exec("ALTER TABLE bookings ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'card'");
   if (!has("properties", "smoobu_apartment_id")) db.exec("ALTER TABLE properties ADD COLUMN smoobu_apartment_id INTEGER");
+  if (!has("admin_users", "role")) db.exec("ALTER TABLE admin_users ADD COLUMN role TEXT NOT NULL DEFAULT 'owner'");
   if (!has("bookings", "smoobu_reservation_id")) db.exec("ALTER TABLE bookings ADD COLUMN smoobu_reservation_id INTEGER");
   applyLaunchContent(db);
 }

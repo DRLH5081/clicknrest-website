@@ -10,10 +10,12 @@ import { PriceSummary } from "@/components/site/PriceSummary";
 import { SubmitButton } from "@/components/SubmitButton";
 import { bookingAction } from "../../../actions";
 import { canChargeDamage } from "@/lib/payments";
+import { requireStaff } from "@/lib/auth";
 
 export const metadata = { title: "Booking" };
 
 export default async function AdminBookingPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const owner = (await requireStaff()).role === "owner";
   const { ref } = await params;
   const sp = await searchParams;
   const b = getBookingWithProperty(ref);
@@ -78,11 +80,11 @@ export default async function AdminBookingPage({ params, searchParams }: { param
               : "If the money arrives late, you can still record it. The dates are re-reserved if they're still free, otherwise the booking is flagged so you can refund the guest."}
           </p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
-            <form action={act} className="flex flex-wrap items-end gap-3">
+            {owner && <form action={act} className="flex flex-wrap items-end gap-3">
               <input type="hidden" name="_action" value="confirm_transfer" />
               <label className="text-sm text-ink">Bank reference (optional)<input name="transfer_ref" className="input mt-1 w-48" placeholder="e.g. FPS ID" /></label>
               <SubmitButton className="btn-primary" confirm={`Only continue if ${fmt(b.total)} is in your bank account. Confirm the booking and email the guest?`}>Mark transfer received</SubmitButton>
-            </form>
+            </form>}
             {b.status === "pending" && (
               <form action={act}>
                 <input type="hidden" name="_action" value="extend_hold" />
@@ -132,7 +134,7 @@ export default async function AdminBookingPage({ params, searchParams }: { param
               <span>Paid <strong className="tabular-nums">{fmt(b.amount_paid)}</strong></span>
               <span>Refunded <strong className="tabular-nums">{fmt(b.amount_refunded)}</strong></span>
             </div>
-            <div className="mt-5 flex flex-wrap gap-3">
+            {owner && <div className="mt-5 flex flex-wrap gap-3">
               {b.payment_status === "unpaid" && b.status === "confirmed" && (
                 <form action={act}><input type="hidden" name="_action" value="mark_paid" /><SubmitButton className="btn-outline">Mark as paid (offline)</SubmitButton></form>
               )}
@@ -155,10 +157,10 @@ export default async function AdminBookingPage({ params, searchParams }: { param
                   <SubmitButton className="btn-dark" confirm="Issue this refund?">Refund</SubmitButton>
                 </form>
               )}
-            </div>
+            </div>}
           </Panel>
 
-          {(damageOk || damages.length > 0) && (
+          {owner && (damageOk || damages.length > 0) && (
             <Panel title="Damage charges" description="Charges the card the guest booked with, as allowed by your booking terms. Message the guest with photos and the cost first; it makes disputes much easier to win.">
               {damages.length > 0 && (
                 <table className="mb-4 w-full text-sm">
@@ -190,7 +192,11 @@ export default async function AdminBookingPage({ params, searchParams }: { param
             </Panel>
           )}
 
-          {(b.status === "confirmed" || b.status === "pending") && (
+          {!owner && (b.status === "confirmed" || b.status === "pending") && (
+            <Panel title="Cancellations and refunds"><p className="text-sm text-ink-muted">Only the owner can cancel, refund or charge a booking. Add a private note below and let them know.</p></Panel>
+          )}
+
+          {owner && (b.status === "confirmed" || b.status === "pending") && (
             <Panel title="Cancel booking" description="Releases the dates. Optionally refund through the payment provider and email the guest.">
               <form action={act} className="space-y-4">
                 <input type="hidden" name="_action" value="cancel" />

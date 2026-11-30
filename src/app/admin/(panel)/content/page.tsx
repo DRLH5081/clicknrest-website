@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import { PageHeader, Panel, Field, Flash } from "@/components/admin/ui";
 import { ContentNav } from "@/components/admin/ContentNav";
@@ -20,6 +21,7 @@ function ImageField({ label, name, current }: { label: string; name: string; cur
 }
 
 export default async function ContentPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdmin();
   const sp = await searchParams;
   const h = getSetting("home");
   const benefits = [0, 1, 2, 3].map((i) => h.benefits[i] ?? { title: "", body: "" });

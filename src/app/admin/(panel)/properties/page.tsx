@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import Link from "next/link";
 import { listAllProperties, fromPrice } from "@/lib/properties";
 import { getSetting } from "@/lib/settings";
@@ -12,6 +13,7 @@ import { moveProperty } from "../../actions";
 export const metadata = { title: "Properties" };
 
 export default async function PropertiesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdmin();
   const sp = await searchParams;
   const props = listAllProperties();
   const { currency, locale, timeZone } = getSetting("regional");

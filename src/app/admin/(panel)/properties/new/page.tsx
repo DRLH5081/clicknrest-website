@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { PageHeader, Flash } from "@/components/admin/ui";
 import { PropertyDetailsForm } from "@/components/admin/PropertyDetailsForm";
 import { saveProperty } from "../../../actions";
@@ -5,6 +6,7 @@ import { saveProperty } from "../../../actions";
 export const metadata = { title: "Add property" };
 
 export default async function NewPropertyPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdmin();
   const sp = await searchParams;
   return (
     <>

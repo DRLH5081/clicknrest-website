@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPropertyById } from "@/lib/properties";
@@ -20,6 +21,7 @@ const TABS = [
 ];
 
 export default async function EditPropertyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdmin();
   const { id } = await params;
   const sp = await searchParams;
   const p = getPropertyById(Number(id));

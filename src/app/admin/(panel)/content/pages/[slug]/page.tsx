@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPage } from "@/lib/content";
@@ -9,6 +10,7 @@ import { savePage } from "../../../../actions";
 export const metadata = { title: "Edit page" };
 
 export default async function EditPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdmin();
   const { slug } = await params;
   const sp = await searchParams;
   const page = getPage(slug);

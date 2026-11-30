@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { listFaqs } from "@/lib/content";
 import { PageHeader, Panel, Flash } from "@/components/admin/ui";
 import { ContentNav } from "@/components/admin/ContentNav";
@@ -7,6 +8,7 @@ import { saveFaq } from "../../../actions";
 export const metadata = { title: "FAQs" };
 
 export default async function FaqsAdmin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdmin();
   const sp = await searchParams;
   const faqs = listFaqs(false);
   return (

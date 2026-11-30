@@ -10,7 +10,8 @@ const ADMIN_COOKIE = "fs_admin";
 const GUEST_COOKIE = "fs_guest";
 const secure = process.env.NODE_ENV === "production" && !process.env.SITE_URL?.startsWith("http://");
 
-export type AdminUser = { id: number; email: string; name: string; must_change_password: number };
+/** role "owner" = full access; "staff" = bookings, calendar and enquiries only (e.g. a VA). */
+export type AdminUser = { id: number; email: string; name: string; must_change_password: number; role: "owner" | "staff" };
 
 // ---------------------------------------------------------------- rate limiting
 
@@ -52,7 +53,7 @@ export async function startAdminSession(row: AdminUser): Promise<AdminUser> {
     .setExpirationTime("7d")
     .sign(sessionSecret());
   (await cookies()).set(ADMIN_COOKIE, token, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 7 * 86400 });
-  return { id: row.id, email: row.email, name: row.name, must_change_password: row.must_change_password };
+  return { id: row.id, email: row.email, name: row.name, must_change_password: row.must_change_password, role: row.role };
 }
 
 export async function signOutAdmin() {
@@ -65,15 +66,23 @@ export async function getAdmin(): Promise<AdminUser | null> {
   try {
     const { payload } = await jwtVerify(token, sessionSecret(), { algorithms: ["HS256"] });
     if (payload.role !== "owner") return null;
-    const row = getDb().prepare("SELECT id, email, name, must_change_password FROM admin_users WHERE id = ?").get(Number(payload.sub)) as AdminUser | undefined;
+    const row = getDb().prepare("SELECT id, email, name, must_change_password, role FROM admin_users WHERE id = ?").get(Number(payload.sub)) as AdminUser | undefined;
     return row ?? null;
   } catch {
     return null;
   }
 }
 
-/** Call at the top of every admin page and server action. */
+/** Owner only. Call at the top of every owner-only admin page and server action (the default). */
 export async function requireAdmin(): Promise<AdminUser> {
+  const admin = await getAdmin();
+  if (!admin) redirect("/admin/login");
+  if (admin.role !== "owner") redirect("/admin/bookings");
+  return admin;
+}
+
+/** Owner or staff (VA). Only for bookings, calendar and enquiries. */
+export async function requireStaff(): Promise<AdminUser> {
   const admin = await getAdmin();
   if (!admin) redirect("/admin/login");
   return admin;
@@ -117,7 +126,7 @@ export async function hasGuestAccess(reference: string): Promise<boolean> {
 /** Ties a reset link to the current password, so it stops working once the password changes. */
 const pwStamp = (hash: string) => sha256("reset:" + hash).slice(0, 16);
 
-export async function createPasswordResetToken(email: string): Promise<{ email: string; token: string } | null> {
+export async function createPasswordResetToken(email: string, ttl = "30m"): Promise<{ email: string; token: string } | null> {
   const row = getDb().prepare("SELECT id, email, password_hash FROM admin_users WHERE email = ?").get(email.trim().toLowerCase()) as
     | { id: number; email: string; password_hash: string }
     | undefined;
@@ -125,7 +134,7 @@ export async function createPasswordResetToken(email: string): Promise<{ email: 
   const token = await new SignJWT({ sub: String(row.id), purpose: "reset", pw: pwStamp(row.password_hash) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("30m")
+    .setExpirationTime(ttl)
     .sign(sessionSecret());
   return { email: row.email, token };
 }
@@ -191,7 +200,7 @@ export async function completeTwoStep(code: string, remember: boolean): Promise<
     if (payload.purpose !== "2fa") return null;
     const sub = String(payload.sub);
     if (!safeEqual(String(payload.c), codeHash(code.replace(/\D/g, ""), sub))) return null;
-    const row = getDb().prepare("SELECT id, email, name, must_change_password, password_hash FROM admin_users WHERE id = ?").get(Number(sub)) as
+    const row = getDb().prepare("SELECT id, email, name, must_change_password, role, password_hash FROM admin_users WHERE id = ?").get(Number(sub)) as
       | (AdminUser & { password_hash: string })
       | undefined;
     if (!row || payload.pw !== pwStamp(row.password_hash)) return null;

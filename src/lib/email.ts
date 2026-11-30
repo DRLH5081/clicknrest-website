@@ -60,7 +60,7 @@ function layout(title: string, paragraphs: string[], rows: [string, string][] = 
   return { html, text };
 }
 
-export async function sendEmail(msg: { to: string; subject: string; html: string; text: string; bookingId?: number }): Promise<string> {
+export async function sendEmail(msg: { to: string; subject: string; html: string; text: string; bookingId?: number; sensitive?: boolean }): Promise<string> {
   const db = getDb();
   const mode = emailMode();
   let status = mode === "demo" ? "logged_demo" : "sent";
@@ -84,7 +84,17 @@ export async function sendEmail(msg: { to: string; subject: string; html: string
   }
   db.prepare(
     "INSERT INTO email_outbox (to_address, subject, text_body, html_body, transport, status, error, booking_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(msg.to, msg.subject, msg.text, msg.html, mode, status, error, msg.bookingId ?? null);
+  ).run(
+    msg.to,
+    msg.sensitive && mode === "smtp" ? msg.subject.replace(/\d{6}/g, "••••••") : msg.subject,
+    // Sign-in codes and password links are never kept in the email log (unless email isn't set up yet, so the owner can still get in).
+    msg.sensitive && mode === "smtp" ? "[Hidden for security]" : msg.text,
+    msg.sensitive && mode === "smtp" ? "<p>[Hidden for security]</p>" : msg.html,
+    mode,
+    status,
+    error,
+    msg.bookingId ?? null,
+  );
   return status;
 }
 
@@ -257,7 +267,7 @@ export async function sendAdminPasswordReset(to: string, url: string) {
     [],
     { label: "Choose a new password", url },
   );
-  await sendEmail({ to, subject: "Reset your dashboard password", ...m });
+  await sendEmail({ to, subject: "Reset your dashboard password", ...m, sensitive: true });
 }
 
 export async function sendDamageChargeEmail(b: Booking, amount: number, reason: string) {
@@ -284,7 +294,7 @@ export async function sendAdminSignInCode(to: string, code: string) {
       "If you didn't just try to sign in, someone may know your password. Change it straight away from the dashboard (Settings > Account) or with \"Forgot your password?\" on the sign-in page.",
     ],
   );
-  const status = await sendEmail({ to, subject: `Dashboard sign-in code: ${code}`, ...m });
+  const status = await sendEmail({ to, subject: `Dashboard sign-in code: ${code}`, ...m, sensitive: true });
   if (status === "failed") throw new Error("Sign-in code email failed");
 }
 
@@ -301,4 +311,19 @@ export async function sendOwnerMoneyAlert(what: string, b: Booking, amount: numb
     ],
   );
   await sendEmail({ to: site.ownerNotificationEmail, subject: `Alert: ${what.toLowerCase()} on ${b.reference}`, ...m, bookingId: b.id });
+}
+
+export async function sendStaffInvite(to: string, name: string, url: string) {
+  const brand = getSetting("site").brandName;
+  const m = layout(
+    `You've been given access to the ${brand} dashboard`,
+    [
+      `Hi ${name.split(" ")[0]},`,
+      `You now have a login for the ${brand} booking dashboard, where you can manage bookings, the calendar and enquiries.`,
+      "Choose your password with the link below. It works once and expires in 3 days. Each time you sign in on a new device, we'll also email you a 6-digit code.",
+    ],
+    [],
+    { label: "Choose your password", url },
+  );
+  await sendEmail({ to, subject: `Your ${brand} dashboard login`, ...m, sensitive: true });
 }

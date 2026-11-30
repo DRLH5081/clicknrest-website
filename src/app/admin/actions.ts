@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { siteUrl } from "@/lib/site-url";
+import { requireAdmin, requireStaff, createPasswordResetToken } from "@/lib/auth";
 import { getDb, nowIso } from "@/lib/db";
 import { slugify, parseMoney } from "@/lib/format";
 import { isIsoDate, addDays } from "@/lib/dates";
@@ -25,8 +26,8 @@ import {
   rotateAccessToken,
 } from "@/lib/bookings";
 import { refundPayment, chargeDamage, canChargeDamage } from "@/lib/payments";
-import { sendBookingConfirmation, sendCancellationEmails, sendRefundEmail, sendDamageChargeEmail, sendOwnerMoneyAlert } from "@/lib/email";
-import { hashPassword, verifyPassword } from "@/lib/tokens";
+import { sendBookingConfirmation, sendCancellationEmails, sendRefundEmail, sendDamageChargeEmail, sendOwnerMoneyAlert, sendStaffInvite } from "@/lib/email";
+import { hashPassword, verifyPassword, randomToken } from "@/lib/tokens";
 
 // ------------------------------------------------------------------ helpers
 
@@ -267,7 +268,7 @@ export async function updatePhoto(propertyId: number, imageId: number, formData:
 // ------------------------------------------------------------------ calendar: blocks
 
 export async function addBlock(formData: FormData) {
-  await requireAdmin();
+  await requireStaff();
   const pid = int(formData, "property_id");
   const start = str(formData, "start_date");
   const lastNight = str(formData, "end_date");
@@ -283,7 +284,7 @@ export async function addBlock(formData: FormData) {
 }
 
 export async function removeBlock(blockId: number, back: string) {
-  await requireAdmin();
+  await requireStaff();
   deleteBlock(blockId);
   refreshPublic();
   go(back, { ok: "Blocked dates released." });
@@ -306,7 +307,7 @@ const ManualBooking = z.object({
 });
 
 export async function addManualBooking(formData: FormData) {
-  await requireAdmin();
+  await requireStaff();
   const parsed = ManualBooking.safeParse({
     property_id: int(formData, "property_id"),
     check_in: str(formData, "check_in"),
@@ -348,13 +349,17 @@ export async function addManualBooking(formData: FormData) {
 }
 
 export async function bookingAction(ref: string, formData: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireStaff();
   const b = getBookingByRef(ref);
   if (!b) go("/admin/bookings", { error: "Booking not found." });
   const back = `/admin/bookings/${b!.reference}`;
   const action = str(formData, "_action");
   const actor = `admin:${admin.email}`;
   const db = getDb();
+  // The VA (staff) can manage bookings but not move money.
+  if (admin.role !== "owner" && ["mark_paid", "confirm_transfer", "damage", "refund", "cancel"].includes(action)) {
+    go(back, { error: "Only the owner can do that." });
+  }
 
   switch (action) {
     case "notes": {
@@ -452,7 +457,7 @@ export async function bookingAction(ref: string, formData: FormData) {
 // ------------------------------------------------------------------ enquiries
 
 export async function setEnquiryStatus(id: number, status: "new" | "replied" | "closed") {
-  await requireAdmin();
+  await requireStaff();
   getDb().prepare("UPDATE enquiries SET status = ? WHERE id = ?").run(status, id);
   go("/admin/enquiries");
 }
@@ -701,4 +706,27 @@ export async function saveReviewSettings(formData: FormData) {
   setSetting("reviews", { superhost: !!formData.get("superhost"), title: str(formData, "title", 120) || "What our guests say", summary: str(formData, "summary", 160) });
   refreshPublic();
   go("/admin/reviews", { ok: "Saved." });
+}
+
+// ------------------------------------------------------------------ team (VA logins)
+
+export async function addStaff(formData: FormData) {
+  await requireAdmin();
+  const back = "/admin/settings?tab=account";
+  const name = str(formData, "name", 80);
+  const email = str(formData, "email", 200).toLowerCase();
+  if (!name) go(back, { error: "Enter their name." });
+  if (!z.string().email().safeParse(email).success) go(back, { error: "Enter a valid email address." });
+  const db = getDb();
+  if (db.prepare("SELECT 1 FROM admin_users WHERE email = ?").get(email)) go(back, { error: "That email already has a login." });
+  db.prepare("INSERT INTO admin_users (email, name, password_hash, must_change_password, role) VALUES (?, ?, ?, 0, 'staff')").run(email, name, hashPassword(randomToken(24)));
+  const t = await createPasswordResetToken(email, "72h");
+  if (t) await sendStaffInvite(email, name, `${siteUrl()}/admin/reset?token=${encodeURIComponent(t.token)}`);
+  go(back, { ok: `Login created for ${name}. They've been emailed a link to choose a password (valid for 3 days).` });
+}
+
+export async function removeStaff(id: number) {
+  await requireAdmin();
+  getDb().prepare("DELETE FROM admin_users WHERE id = ? AND role = 'staff'").run(id);
+  go("/admin/settings?tab=account", { ok: "Login removed. They can no longer sign in." });
 }

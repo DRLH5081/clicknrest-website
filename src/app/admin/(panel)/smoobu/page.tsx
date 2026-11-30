@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { listAllProperties } from "@/lib/properties";
 import { getDb } from "@/lib/db";
 import { getSyncStatus, listApartments, smoobuEnabled, type SmoobuApartment } from "@/lib/smoobu";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "medium", timeStyle: "short" }) : "never");
 
 export default async function SmoobuPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdmin();
   const sp = await searchParams;
   const enabled = smoobuEnabled();
   const status = getSyncStatus();

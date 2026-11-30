@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { paymentMode } from "@/lib/payments";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { default: "Dashboard", template: "%s · Dashboard" }, robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const admin = await requireAdmin();
+  const admin = await requireStaff();
   const db = getDb();
   const newEnquiries = (db.prepare("SELECT COUNT(*) c FROM enquiries WHERE status = 'new'").get() as { c: number }).c;
   const attention = (db.prepare("SELECT COUNT(*) c FROM bookings WHERE (cancellation_requested_at IS NOT NULL AND status = 'confirmed') OR needs_attention != '' OR (status = 'pending' AND payment_method = 'bank_transfer')").get() as { c: number }).c;
@@ -27,7 +27,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="mb-4 flex items-center justify-between lg:mb-8">
             <Link href="/admin"><Logo brand={getSetting("site").brandName} /></Link>
           </div>
-          <AdminNav badges={{ "/admin/enquiries": newEnquiries, "/admin/bookings": attention }} />
+          <AdminNav owner={admin.role === "owner"} badges={{ "/admin/enquiries": newEnquiries, "/admin/bookings": attention }} />
           <div className="mt-6 hidden space-y-2 border-t border-sand-200 pt-5 text-sm lg:block">
             <Link href="/" target="_blank" className="flex items-center gap-2 text-ink-soft hover:text-ink"><Icon name="external" className="h-4 w-4" /> View website</Link>
             <p className="truncate text-xs text-ink-muted">Signed in as {admin.email}</p>

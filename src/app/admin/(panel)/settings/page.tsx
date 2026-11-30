@@ -7,7 +7,8 @@ import { siteUrl } from "@/lib/site-url";
 import { PageHeader, Panel, Field, Flash } from "@/components/admin/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Icon } from "@/components/Icon";
-import { saveSettings, changePassword, setPrivateMode, resetPreviewLink } from "../../actions";
+import { saveSettings, changePassword, setPrivateMode, resetPreviewLink, addStaff, removeStaff } from "../../actions";
+import { getDb } from "@/lib/db";
 import { isSitePrivate, previewToken } from "@/lib/private-mode";
 
 export const metadata = { title: "Settings" };
@@ -191,7 +192,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {tab === "account" && (
         <form action={changePassword}>
-          <Panel title="Sign-in details" description="Only you can access this dashboard. Use a long, unique password.">
+          <Panel title="Sign-in details" description="Your owner login. Use a long, unique password.">
             <div className="grid max-w-xl gap-4">
               <Field label="Sign-in email" name="email"><input id="email" type="email" name="email" defaultValue={admin.email} autoComplete="username" className="input" /></Field>
               <Field label="Current password" name="current"><input id="current" type="password" name="current" required autoComplete="current-password" className="input" /></Field>
@@ -202,6 +203,29 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </Panel>
         </form>
       )}
+
+      {tab === "account" && (() => {
+        const staff = getDb().prepare("SELECT id, name, email, created_at FROM admin_users WHERE role = 'staff' ORDER BY name").all() as { id: number; name: string; email: string; created_at: string }[];
+        return (
+          <Panel className="mt-6" title="Team logins" description="For your VA or other helpers. They can see and manage bookings, the calendar and enquiries. They can't change settings, properties or the website, and can't cancel, refund or charge guests.">
+            {staff.length > 0 && (
+              <ul className="mb-6 divide-y divide-sand-200 text-sm">
+                {staff.map((u) => (
+                  <li key={u.id} className="flex items-center justify-between gap-4 py-3">
+                    <span><strong className="text-ink">{u.name}</strong> <span className="text-ink-muted">· {u.email}</span></span>
+                    <form action={removeStaff.bind(null, u.id)}><SubmitButton className="btn-outline" confirm={`Remove ${u.name}'s login? They won't be able to sign in any more.`}>Remove</SubmitButton></form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form action={addStaff} className="flex flex-wrap items-end gap-3">
+              <Field label="Name" name="name"><input id="name" name="name" required className="input w-48" /></Field>
+              <Field label="Email" name="staffEmail"><input id="staffEmail" name="email" type="email" required className="input w-64" /></Field>
+              <SubmitButton>Add login and email invite</SubmitButton>
+            </form>
+          </Panel>
+        );
+      })()}
     </>
   );
 }

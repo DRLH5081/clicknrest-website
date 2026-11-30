@@ -8,20 +8,20 @@ const ITEMS = [
   { href: "/admin", label: "Overview", icon: "chart", exact: true },
   { href: "/admin/bookings", label: "Bookings", icon: "list" },
   { href: "/admin/calendar", label: "Calendar", icon: "calendar" },
-  { href: "/admin/properties", label: "Properties", icon: "home" },
-  { href: "/admin/smoobu", label: "Smoobu sync", icon: "calendar" },
+  { href: "/admin/properties", label: "Properties", icon: "home", ownerOnly: true },
+  { href: "/admin/smoobu", label: "Smoobu sync", icon: "calendar", ownerOnly: true },
   { href: "/admin/enquiries", label: "Enquiries", icon: "chat" },
-  { href: "/admin/content", label: "Site content", icon: "edit" },
-  { href: "/admin/reviews", label: "Reviews", icon: "star" },
-  { href: "/admin/emails", label: "Email log", icon: "mail" },
-  { href: "/admin/settings", label: "Settings", icon: "settings" },
+  { href: "/admin/content", label: "Site content", icon: "edit", ownerOnly: true },
+  { href: "/admin/reviews", label: "Reviews", icon: "star", ownerOnly: true },
+  { href: "/admin/emails", label: "Email log", icon: "mail", ownerOnly: true },
+  { href: "/admin/settings", label: "Settings", icon: "settings", ownerOnly: true },
 ];
 
-export function AdminNav({ badges }: { badges: Record<string, number> }) {
+export function AdminNav({ badges, owner = true }: { badges: Record<string, number>; owner?: boolean }) {
   const path = usePathname();
   return (
     <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto lg:flex-col">
-      {ITEMS.map((i) => {
+      {ITEMS.filter((i) => owner || !("ownerOnly" in i)).map((i) => {
         const active = i.exact ? path === i.href : path.startsWith(i.href);
         return (
           <Link

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
@@ -9,6 +10,7 @@ export const metadata = { title: "Email log" };
 type Email = { id: number; to_address: string; subject: string; text_body: string; html_body: string; transport: string; status: string; error: string; created_at: string };
 
 export default async function EmailsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireAdmin();
   const sp = await searchParams;
   const { locale, timeZone } = getSetting("regional");
   const db = getDb();
