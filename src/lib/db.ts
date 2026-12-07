@@ -454,6 +454,10 @@ function applyLaunchContent(db: Database.Database) {
         if (!db.prepare("SELECT 1 FROM faqs WHERE question = ?").get(f.q)) db.prepare("INSERT INTO faqs (question, answer, category, sort_order, published) VALUES (?, ?, ?, ?, 1)").run(f.q, f.a, cat, base + i + 1);
       });
     }
+    if (v < 15) {
+      // Security (Hannah, 2026-12-07): someone saw the private site. Cancel the old preview link so every preview visitor is locked out.
+      db.prepare("DELETE FROM settings WHERE key = 'site_preview_token'").run();
+    }
     db.prepare("INSERT INTO settings (key, value) VALUES ('launch_content_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(LAUNCH_CONTENT_VERSION));
   })();
 }
