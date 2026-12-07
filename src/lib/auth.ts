@@ -47,7 +47,9 @@ export async function signInAdmin(email: string, password: string): Promise<Admi
 }
 
 export async function startAdminSession(row: AdminUser): Promise<AdminUser> {
-  const token = await new SignJWT({ sub: String(row.id), role: "owner" })
+  const hash = (getDb().prepare("SELECT password_hash FROM admin_users WHERE id = ?").get(row.id) as { password_hash: string } | undefined)?.password_hash ?? "";
+  // pw ties the session to the current password: changing the password signs out every other device.
+  const token = await new SignJWT({ sub: String(row.id), role: "owner", pw: pwStamp(hash) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
@@ -66,8 +68,12 @@ export async function getAdmin(): Promise<AdminUser | null> {
   try {
     const { payload } = await jwtVerify(token, sessionSecret(), { algorithms: ["HS256"] });
     if (payload.role !== "owner") return null;
-    const row = getDb().prepare("SELECT id, email, name, must_change_password, role FROM admin_users WHERE id = ?").get(Number(payload.sub)) as AdminUser | undefined;
-    return row ?? null;
+    const row = getDb().prepare("SELECT id, email, name, must_change_password, role, password_hash FROM admin_users WHERE id = ?").get(Number(payload.sub)) as
+      | (AdminUser & { password_hash: string })
+      | undefined;
+    if (!row || payload.pw !== pwStamp(row.password_hash)) return null;
+    const { password_hash: _h, ...admin } = row;
+    return admin;
   } catch {
     return null;
   }

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { siteUrl } from "@/lib/site-url";
-import { requireAdmin, requireStaff, createPasswordResetToken } from "@/lib/auth";
+import { requireAdmin, requireStaff, createPasswordResetToken, startAdminSession } from "@/lib/auth";
 import { getDb, nowIso } from "@/lib/db";
 import { slugify, parseMoney } from "@/lib/format";
 import { isIsoDate, addDays } from "@/lib/dates";
@@ -611,7 +611,9 @@ export async function changePassword(formData: FormData) {
   if (next !== confirm) go(back, { error: "The new passwords don't match." });
   if (!z.string().email().safeParse(email).success) go(back, { error: "Enter a valid sign-in email." });
   getDb().prepare("UPDATE admin_users SET password_hash = ?, email = ?, must_change_password = 0 WHERE id = ?").run(hashPassword(next), email, admin.id);
-  go(back, { ok: "Sign-in details updated." });
+  // Keep this device signed in; every other device is signed out by the password change.
+  await startAdminSession({ ...admin, email, must_change_password: 0 });
+  go(back, { ok: "Sign-in details updated. Every other device has been signed out." });
 }
 
 // ------------------------------------------------------------------ Smoobu
