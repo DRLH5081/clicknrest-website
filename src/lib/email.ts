@@ -69,6 +69,8 @@ export async function sendEmail(msg: { to: string; subject: string; html: string
     try {
       await getTransport().sendMail({
         from: process.env.EMAIL_FROM || getSetting("site").contactEmail,
+        // Guests' replies go to the public contact address, even if mail is sent from another mailbox.
+        replyTo: getSetting("site").contactEmail || undefined,
         to: msg.to,
         subject: msg.subject,
         html: msg.html,

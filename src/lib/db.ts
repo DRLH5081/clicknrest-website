@@ -430,6 +430,20 @@ function applyLaunchContent(db: Database.Database) {
         if (swap(f.answer) !== f.answer) db.prepare("UPDATE faqs SET answer = ? WHERE id = ?").run(swap(f.answer), f.id);
       }
     }
+    if (v < 13) {
+      // Contact email is inquiries@clicknrest.com (Hannah, 2026-12-07). Dashboard sign-in emails are not changed.
+      const swap = (t: string) => t.replace(/inquiries@clicknrest\.co\.uk/gi, "inquiries@clicknrest.com");
+      for (const key of ["site", "home"]) {
+        const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
+        if (row && swap(row.value) !== row.value) db.prepare("UPDATE settings SET value = ? WHERE key = ?").run(swap(row.value), key);
+      }
+      for (const p of db.prepare("SELECT slug, body FROM pages").all() as { slug: string; body: string }[]) {
+        if (swap(p.body) !== p.body) db.prepare("UPDATE pages SET body = ?, updated_at = datetime('now') WHERE slug = ?").run(swap(p.body), p.slug);
+      }
+      for (const f of db.prepare("SELECT id, answer FROM faqs").all() as { id: number; answer: string }[]) {
+        if (swap(f.answer) !== f.answer) db.prepare("UPDATE faqs SET answer = ? WHERE id = ?").run(swap(f.answer), f.id);
+      }
+    }
     db.prepare("INSERT INTO settings (key, value) VALUES ('launch_content_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(LAUNCH_CONTENT_VERSION));
   })();
 }
