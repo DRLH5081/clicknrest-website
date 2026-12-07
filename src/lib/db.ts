@@ -458,6 +458,29 @@ function applyLaunchContent(db: Database.Database) {
       // Security (Hannah, 2026-12-07): someone saw the private site. Cancel the old preview link so every preview visitor is locked out.
       db.prepare("DELETE FROM settings WHERE key = 'site_preview_token'").run();
     }
+    if (v < 16) {
+      // Privacy (Hannah, 2026-12-07): the old number must appear nowhere. Matches it with or without spaces, dashes or +44.
+      const OLD = /(?:\+44\s?\(?0?\)?|0)\s?7485[\s-]?531[\s-]?484/g;
+      const NEW = "07385 772508";
+      const fix = (t: string, to = NEW) => t.replace(OLD, to);
+      for (const r of db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[]) {
+        if (fix(r.value) !== r.value) db.prepare("UPDATE settings SET value = ? WHERE key = ?").run(fix(r.value), r.key);
+      }
+      const scrub = (table: string, idCol: string, cols: string[], to = NEW) => {
+        for (const r of db.prepare(`SELECT ${idCol} AS id, ${cols.join(", ")} FROM ${table}`).all() as Record<string, unknown>[]) {
+          for (const c of cols) {
+            const val = r[c];
+            if (typeof val === "string" && fix(val, to) !== val) db.prepare(`UPDATE ${table} SET ${c} = ? WHERE ${idCol} = ?`).run(fix(val, to), r.id);
+          }
+        }
+      };
+      scrub("pages", "slug", ["title", "body", "meta_title", "meta_description"]);
+      scrub("faqs", "id", ["question", "answer"]);
+      scrub("properties", "id", ["summary", "description", "area_info", "check_in_info", "house_rules", "meta_title", "meta_description"]);
+      scrub("reviews", "id", ["body"]);
+      // Old copies of sent emails (shown in the dashboard's email log): blank the number rather than rewrite history.
+      scrub("email_outbox", "id", ["subject", "text_body", "html_body"], "[number removed]");
+    }
     db.prepare("INSERT INTO settings (key, value) VALUES ('launch_content_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(LAUNCH_CONTENT_VERSION));
   })();
 }
