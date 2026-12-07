@@ -83,7 +83,7 @@ export const DEFAULTS = {
     contactEmail: "Inquiries@clicknrest.com",
     contactPhone: "07385 772508",
     contactAddress: "", // Run remotely: no public address (Hannah, 2026-11-17)
-    contactHours: "Every day, 9am to 9pm",
+    contactHours: "Every day, 9am to 5pm",
     instagramUrl: "",
     companyName: "Click N Rest Ltd",
     companyNumber: "17265682",

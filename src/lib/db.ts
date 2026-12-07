@@ -416,6 +416,20 @@ function applyLaunchContent(db: Database.Database) {
       const page = db.prepare("SELECT body FROM pages WHERE slug = 'privacy'").get() as { body: string } | undefined;
       if (page && page.body.includes(RETENTION_TEXT.from)) db.prepare("UPDATE pages SET body = ?, updated_at = datetime('now') WHERE slug = 'privacy'").run(page.body.replace(RETENTION_TEXT.from, RETENTION_TEXT.to));
     }
+    if (v < 12) {
+      // Hours changed to 9am to 5pm (Hannah, 2026-12-07). Swap the wording wherever it still appears.
+      const swap = (t: string) => t.replace(/9am to 9pm/g, "9am to 5pm").replace(/9am–9pm/g, "9am–5pm").replace(/9am-9pm/g, "9am-5pm");
+      for (const key of ["site", "home"]) {
+        const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
+        if (row && swap(row.value) !== row.value) db.prepare("UPDATE settings SET value = ? WHERE key = ?").run(swap(row.value), key);
+      }
+      for (const p of db.prepare("SELECT slug, body FROM pages").all() as { slug: string; body: string }[]) {
+        if (swap(p.body) !== p.body) db.prepare("UPDATE pages SET body = ?, updated_at = datetime('now') WHERE slug = ?").run(swap(p.body), p.slug);
+      }
+      for (const f of db.prepare("SELECT id, answer FROM faqs").all() as { id: number; answer: string }[]) {
+        if (swap(f.answer) !== f.answer) db.prepare("UPDATE faqs SET answer = ? WHERE id = ?").run(swap(f.answer), f.id);
+      }
+    }
     db.prepare("INSERT INTO settings (key, value) VALUES ('launch_content_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(LAUNCH_CONTENT_VERSION));
   })();
 }

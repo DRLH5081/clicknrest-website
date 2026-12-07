@@ -3,7 +3,7 @@
  * Used by the seed for new databases and applied once to the live database by applyLaunchContent().
  */
 
-export const LAUNCH_CONTENT_VERSION = 11;
+export const LAUNCH_CONTENT_VERSION = 12;
 
 export const HOUSE_RULES = [
   "Please check in and check out at the standard times stated on your booking. If you need an earlier check-in or later check-out, this can be arranged with us in advance. Please stick to the time agreed.",
@@ -180,7 +180,7 @@ export const PHOTO_SWAPS: Record<string, string> = {
 export const HOME_COPY = {
   heroIntro: "Nine self-catering apartments across Wembley, Cockfosters, Harrow and Hounslow, with fast Wi-Fi, easy check-in from 3pm and no booking fees when you book direct.",
   introBody:
-    "Click'N'Rest looks after nine apartments across north and west London. Each one is yours alone, with a fully equipped kitchen, fresh linen and towels, and check-in from 3pm. If you need anything before or during your stay, you deal with us directly, every day from 9am to 9pm.",
+    "Click'N'Rest looks after nine apartments across north and west London. Each one is yours alone, with a fully equipped kitchen, fresh linen and towels, and check-in from 3pm. If you need anything before or during your stay, you deal with us directly, every day from 9am to 5pm.",
   experiencesIntro: "Whether you're here for a big night at Wembley, a quieter break or a flight out of Heathrow, there's an apartment in the right place.",
   experienceBodies: [
     "Wembley Stadium and OVO Arena Wembley are about a 10-minute walk from our Wembley apartments, so concerts and match days are easy.",
@@ -200,7 +200,7 @@ Click'N'Rest is a collection of nine self-catering apartments across Wembley, Co
 - Every apartment is cleaned and made up with fresh linen and towels before you arrive.
 - A quick online check-in before your stay, then collect your keys from a lockbox or the building's concierge.
 - Earlier check-in or later check-out can often be arranged for £15 per hour. Just message us.
-- One point of contact from booking to check-out, every day from 9am to 9pm.
+- One point of contact from booking to check-out, every day from 9am to 5pm.
 
 ## Booking directly
 
