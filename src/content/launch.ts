@@ -3,7 +3,7 @@
  * Used by the seed for new databases and applied once to the live database by applyLaunchContent().
  */
 
-export const LAUNCH_CONTENT_VERSION = 13;
+export const LAUNCH_CONTENT_VERSION = 14;
 
 export const HOUSE_RULES = [
   "Please check in and check out at the standard times stated on your booking. If you need an earlier check-in or later check-out, this can be arranged with us in advance. Please stick to the time agreed.",
@@ -211,6 +211,24 @@ export const FAQ_UPDATES: { match: string; q: string; a: string }[] = [
   { match: "Can I pay straight from my bank account?", q: "Which payment methods do you accept?", a: "You can pay by debit or credit card, Apple Pay or Google Pay. Payments are handled securely by Stripe, and we never see or store your card details." },
   { match: "When will I be charged?", q: "When will I be charged?", a: "The full amount is taken when you book, and your booking is confirmed as soon as the payment goes through." },
   { match: "Are pets allowed?", q: "Are pets allowed?", a: "Please contact us before booking if you'd like to bring a pet, so we can check whether the apartment is suitable." },
+];
+
+/** Saved card and damage FAQs (Hannah, 2026-12-07). Added next to the payment FAQ. */
+export const PAYMENT_FAQ_OLD = "You can pay by debit or credit card, Apple Pay or Google Pay. Payments are handled securely by Stripe, and we never see or store your card details.";
+export const PAYMENT_FAQ_NEW = "You can pay by debit or credit card, Apple Pay or Google Pay. Payments are handled securely by Stripe. We never see or store your full card details.";
+export const DAMAGE_FAQS: { q: string; a: string }[] = [
+  {
+    q: "Why is my card saved when I book?",
+    a: "When you pay by card (including Apple Pay or Google Pay), Stripe, our payment provider, securely keeps your card on file. We only hold a reference to it and never see your full card number. This lets us charge you for any damage caused during your stay, as set out in our booking terms, which you agree to when you book. Your card is never charged for anything else without your agreement.",
+  },
+  {
+    q: "What happens if something is damaged during my stay?",
+    a: "Accidents happen, so please tell us straight away. You are responsible for damage caused by you or your group during your stay, beyond normal wear and tear. If we need to charge for it, we will:\n\n• tell you what happened and send you evidence, such as photos, and the cost of repair or replacement, before charging anything;\n• give you the chance to reply;\n• charge only the reasonable cost of the repair or replacement, never a fine or penalty;\n• email you a receipt for any charge.\n\nIf you disagree with a charge, reply to us and we will look at it again. This does not affect your legal rights, including your right to dispute a charge with your card provider.",
+  },
+  {
+    q: "Is there a security deposit?",
+    a: "No. We don't take or hold a deposit. Instead, as set out in our booking terms, we may charge the card you booked with for damage after your stay, and only after telling you first.",
+  },
 ];
 
 /** Check-in arrangements by building (client, 2026-11-28). */

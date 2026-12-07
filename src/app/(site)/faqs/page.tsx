@@ -39,7 +39,7 @@ export default function FaqsPage() {
                     {f.question}
                     <Icon name="plus" className="h-5 w-5 shrink-0 text-ink-muted transition group-open:rotate-45" />
                   </summary>
-                  <p className="pb-5 leading-relaxed text-ink-soft">{f.answer}</p>
+                  <p className="whitespace-pre-line pb-5 leading-relaxed text-ink-soft">{f.answer}</p>
                 </details>
               ))}
           </div>

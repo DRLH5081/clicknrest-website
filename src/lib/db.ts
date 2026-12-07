@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { LAUNCH_CONTENT_VERSION, HOUSE_RULES, BALCONY_RULES, LEGAL_PAGES, CANCELLATION_FAQ, CANCELLATION, PHOTO_SWAPS, HOME_COPY, ABOUT_PAGE, FAQ_UPDATES, LOCKBOX_SLUGS, CHECK_IN_FORM_TEXT, checkInInfoFor, CHECK_IN_FAQ, DAMAGE_CARD_TEXT, RETENTION_TEXT } from "../content/launch";
+import { LAUNCH_CONTENT_VERSION, HOUSE_RULES, BALCONY_RULES, LEGAL_PAGES, CANCELLATION_FAQ, CANCELLATION, PHOTO_SWAPS, HOME_COPY, ABOUT_PAGE, FAQ_UPDATES, LOCKBOX_SLUGS, CHECK_IN_FORM_TEXT, checkInInfoFor, CHECK_IN_FAQ, DAMAGE_CARD_TEXT, RETENTION_TEXT, PAYMENT_FAQ_OLD, PAYMENT_FAQ_NEW, DAMAGE_FAQS } from "../content/launch";
 import { AIRBNB_REVIEWS, AIRBNB_SUMMARY } from "../content/airbnb-reviews";
 import fs from "node:fs";
 import path from "node:path";
@@ -443,6 +443,16 @@ function applyLaunchContent(db: Database.Database) {
       for (const f of db.prepare("SELECT id, answer FROM faqs").all() as { id: number; answer: string }[]) {
         if (swap(f.answer) !== f.answer) db.prepare("UPDATE faqs SET answer = ? WHERE id = ?").run(swap(f.answer), f.id);
       }
+    }
+    if (v < 14) {
+      const pay = db.prepare("SELECT id, answer, category, sort_order FROM faqs WHERE question = 'Which payment methods do you accept?'").get() as { id: number; answer: string; category: string; sort_order: number } | undefined;
+      if (pay && pay.answer === PAYMENT_FAQ_OLD) db.prepare("UPDATE faqs SET answer = ? WHERE id = ?").run(PAYMENT_FAQ_NEW, pay.id);
+      const cat = pay?.category ?? "Booking & payment";
+      const base = pay?.sort_order ?? 100;
+      db.prepare("UPDATE faqs SET sort_order = sort_order + ? WHERE category = ? AND sort_order > ?").run(DAMAGE_FAQS.length, cat, base);
+      DAMAGE_FAQS.forEach((f, i) => {
+        if (!db.prepare("SELECT 1 FROM faqs WHERE question = ?").get(f.q)) db.prepare("INSERT INTO faqs (question, answer, category, sort_order, published) VALUES (?, ?, ?, ?, 1)").run(f.q, f.a, cat, base + i + 1);
+      });
     }
     db.prepare("INSERT INTO settings (key, value) VALUES ('launch_content_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(LAUNCH_CONTENT_VERSION));
   })();
